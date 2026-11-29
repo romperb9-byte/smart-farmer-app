@@ -1401,7 +1401,7 @@
             statusBox.classList.remove('hidden');
             try {
                 const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(key)}`;
-                await fetchGeminiWithRetry(apiUrl, { contents: [{ role: 'user', parts: [{ text: 'Reply OK' }] }] }, 0, 15000);
+                await fetchGeminiWithRetry(apiUrl, { contents: [{ role: 'user', parts: [{ text: 'Reply OK' }] }] }, 0, 25000);
                 statusBox.className = 'text-xs rounded-xl px-3 py-2 font-semibold bg-paddy-50 text-paddy-800 border border-paddy-200';
                 statusBox.textContent = '✓ API Key ដំណើរការល្អ! អាចចុច «រក្សាទុក» ដើម្បីប្រើពេទ្យស្រូវ AI បានភ្លាម។';
             } catch (err) {
@@ -1432,7 +1432,7 @@
                 const img = new Image();
                 img.onload = function() {
                     try {
-                        const maxDim = 1024;
+                        const maxDim = 800;
                         let w = img.width;
                         let h = img.height;
                         if (w > maxDim || h > maxDim) {
@@ -1449,7 +1449,7 @@
                         canvas.height = h;
                         const ctx = canvas.getContext('2d');
                         ctx.drawImage(img, 0, 0, w, h);
-                        const compressedUrl = canvas.toDataURL('image/jpeg', 0.82);
+                        const compressedUrl = canvas.toDataURL('image/jpeg', 0.75);
                         uploadedImageMimeType = 'image/jpeg';
                         uploadedImageBase64 = compressedUrl.split(',')[1];
                     } catch (err) {
@@ -1486,11 +1486,14 @@
         }
 
         // Exponential backoff helper for Gemini API with timeout (retries only on 429 / 5xx / network errors)
-        async function fetchGeminiWithRetry(url, payload, maxRetries = 2, timeoutMs = 30000) {
+        async function fetchGeminiWithRetry(url, payload, maxRetries = 1, timeoutMs = 60000) {
             let delay = 1000;
             for (let attempt = 0; attempt <= maxRetries; attempt++) {
                 const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), timeoutMs);
+                const timeoutErr = new Error('ការតភ្ជាប់យឺតពេក (Timeout) សូមពិនិត្យអ៊ីនធឺណិត ឬសាកល្បងម្តងទៀត');
+                timeoutErr.isTimeout = true;
+                timeoutErr.noRetry = true;
+                const timer = setTimeout(() => controller.abort(timeoutErr), timeoutMs);
                 try {
                     const response = await fetch(url, {
                         method: 'POST',
@@ -1509,6 +1512,9 @@
                     return await response.json();
                 } catch (error) {
                     clearTimeout(timer);
+                    if (error.name === 'AbortError' || error.isTimeout) {
+                        throw timeoutErr;
+                    }
                     if (error.noRetry || attempt === maxRetries) {
                         throw error;
                     }
@@ -1602,7 +1608,7 @@
                         break;
                     } catch (err) {
                         lastError = err;
-                        if (err.status !== 404 && err.status !== 429 && err.name !== 'AbortError') {
+                        if (err.status !== 404 && err.status !== 429 && !err.isTimeout) {
                             throw err;
                         }
                     }
