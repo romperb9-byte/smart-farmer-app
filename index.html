@@ -212,6 +212,9 @@
                             <p class="text-sm text-paddy-700 font-medium flex items-center gap-1.5">
                                 <i class="fa-solid fa-wheat-awn"></i> ពូជ៖ <span id="rice-variety-display">IR504 (៩៥ ថ្ងៃ)</span>
                             </p>
+                            <p class="text-xs text-gray-500 font-medium flex items-center gap-1.5 mt-1">
+                                <i class="fa-solid fa-mound text-amber-700"></i> ប្រភេទដី៖ <span id="soil-type-display">ដីល្បាប់ / ដីល្បាយខ្សាច់</span>
+                            </p>
                         </div>
                         
                         <div class="mt-5 pt-4 border-t border-gray-100 flex items-end justify-between">
@@ -533,8 +536,8 @@
                         </div>
                     </div>
 
-                    <!-- Rice Variety & Duration -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Rice Variety, Soil Type & Duration -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
                             <label class="block text-sm font-bold text-gray-700 mb-1.5">៣. ប្រភេទ / ពូជស្រូវ <span class="text-red-500">*</span></label>
                             <select id="input-variety-select" onchange="handleVarietyChange()" class="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-paddy-500">
@@ -546,6 +549,17 @@
                                 <option value="custom">ផ្សេងៗ (វាយបញ្ចូលឈ្មោះពូជខ្លួនឯង)</option>
                             </select>
                             <input type="text" id="input-custom-variety" placeholder="វាយបញ្ចូលឈ្មោះពូជស្រូវ..." class="hidden mt-2 w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-paddy-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1.5">ប្រភេទដី <span class="text-red-500">*</span></label>
+                            <select id="input-soil-type" class="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-paddy-500">
+                                <option value="ដីល្បាប់ / ដីល្បាយខ្សាច់">ដីល្បាប់ / ដីល្បាយខ្សាច់</option>
+                                <option value="ដីឥដ្ឋ / ដីកណ្ដេង">ដីឥដ្ឋ / ដីកណ្ដេង</option>
+                                <option value="ដីខ្សាច់">ដីខ្សាច់</option>
+                                <option value="ដីល្បាប់ទន្លេ">ដីល្បាប់ទន្លេ</option>
+                                <option value="ដីជូរ / ដីប្រៃ">ដីជូរ / ដីប្រៃ</option>
+                            </select>
                         </div>
 
                         <div>
@@ -699,6 +713,7 @@
                     name: 'ស្រែបឹងខាងកើត (គំរូប្រាំង)',
                     season: 'dry', // 'dry' or 'wet'
                     variety: 'IR504',
+                    soilType: 'ដីល្បាប់ទន្លេ',
                     duration: 95,
                     plantedDate: getDateDaysAgo(24), // 24 days old (Tillering stage - time for 2nd fertilizer!)
                     areaHectares: 1.5,
@@ -716,6 +731,7 @@
                     name: 'ស្រែទួលតាព្រហ្ម (គំរូវស្សា)',
                     season: 'wet',
                     variety: 'ផ្ការំដួល',
+                    soilType: 'ដីឥដ្ឋ / ដីកណ្ដេង',
                     duration: 120,
                     plantedDate: getDateDaysAgo(58), // 58 days old (Panicle initiation / Booting stage)
                     areaHectares: 2.0,
@@ -998,6 +1014,7 @@
             document.getElementById('field-area-display').textContent = `ផ្ទៃដី៖ ${field.areaDisplay}`;
             document.getElementById('field-name-display').textContent = field.name;
             document.getElementById('rice-variety-display').textContent = `${field.variety} (${field.duration} ថ្ងៃ)`;
+            document.getElementById('soil-type-display').textContent = field.soilType || 'ដីល្បាប់ / ដីល្បាយខ្សាច់';
             document.getElementById('rice-age-days').textContent = age;
             document.getElementById('harvest-date-display').textContent = formatKhmerDate(harvestDate.toISOString());
 
@@ -1184,6 +1201,7 @@
             const season = document.querySelector('input[name="season"]:checked').value;
             const varietySelect = document.getElementById('input-variety-select').value;
             const customVariety = document.getElementById('input-custom-variety').value.trim();
+            const soilType = document.getElementById('input-soil-type').value;
             const duration = parseInt(document.getElementById('input-duration').value) || 100;
             const plantedDate = document.getElementById('input-planted-date').value;
             const areaVal = parseFloat(document.getElementById('input-area-value').value) || 1;
@@ -1198,6 +1216,7 @@
                 name,
                 season,
                 variety: varietyName,
+                soilType,
                 duration,
                 plantedDate,
                 areaHectares,
@@ -1415,7 +1434,7 @@
             if (activeField) {
                 const age = calculateRiceAge(activeField.plantedDate);
                 const seasonKh = activeField.season === 'dry' ? 'ស្រូវប្រាំង' : 'ស្រូវវស្សា';
-                contextInfo = `ព័ត៌មានបន្ថែមពីស្រែ៖ ពូជស្រូវ ${activeField.variety}, រដូវដាំដុះ៖ ${seasonKh}, អាយុស្រូវបច្ចុប្បន្ន៖ ${age} ថ្ងៃ។`;
+                contextInfo = `ព័ត៌មានបន្ថែមពីស្រែ៖ ពូជស្រូវ ${activeField.variety}, ប្រភេទដី៖ ${activeField.soilType || 'មិនបានបញ្ជាក់'}, រដូវដាំដុះ៖ ${seasonKh}, អាយុស្រូវបច្ចុប្បន្ន៖ ${age} ថ្ងៃ។`;
             }
 
             // UI Loading State
