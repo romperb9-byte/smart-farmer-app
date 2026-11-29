@@ -9,6 +9,7 @@ import {
   BookOpen,
   CalendarClock,
   Camera,
+  KeyRound,
   Menu,
   Plus,
   Sprout,
@@ -29,6 +30,7 @@ import { DiseaseGuideView } from './components/DiseaseGuideView';
 
 const STORAGE_FIELDS_KEY = 'sraechhlat_fields_v1';
 const STORAGE_HISTORY_KEY = 'sraechhlat_ai_history_v1';
+const STORAGE_API_KEY = 'sraechhlat_gemini_api_key';
 
 const NAV_ITEMS: { id: NavSection; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'overview', label: 'ទិដ្ឋភាពទូទៅ និងដំណឹង', shortLabel: 'ទិដ្ឋភាពទូទៅ', icon: Bell },
@@ -75,6 +77,21 @@ export default function App() {
   const [isFieldModalOpen, setIsFieldModalOpen] = useState(false);
   const [editingField, setEditingField] = useState<RiceField | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
+  const [apiKeyInput, setApiKeyInput] = useState<string>(() => {
+    try {
+      return localStorage.getItem(STORAGE_API_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const [savedApiKey, setSavedApiKey] = useState<string>(() => {
+    try {
+      return localStorage.getItem(STORAGE_API_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  });
 
   useEffect(() => {
     try {
@@ -329,6 +346,23 @@ export default function App() {
           <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
+              onClick={() => {
+                setApiKeyInput(savedApiKey);
+                setIsApiKeyModalOpen(true);
+              }}
+              title="កំណត់ Gemini API Key"
+              aria-label="កំណត់ Gemini API Key"
+              className={`w-10 h-10 inline-flex items-center justify-center rounded-lg border transition-colors shrink-0 ${
+                savedApiKey
+                  ? 'bg-[#EEF5F0] border-[#B7D5C2] text-[#1B5E3A] hover:bg-[#E1EFE6]'
+                  : 'bg-white border-[#D4D9D0] text-[#4B554E] hover:bg-[#F3F5F1] hover:text-[#17211B]'
+              }`}
+            >
+              <KeyRound className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveNav('ai-doctor')}
               className="hidden sm:inline-flex h-10 px-4 items-center gap-2 text-xs font-medium text-[#17211B] bg-white border border-[#D4D9D0] hover:bg-[#F3F5F1] rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
@@ -392,6 +426,11 @@ export default function App() {
               fields={fields}
               selectedFieldId={activeField?.id ?? null}
               history={history}
+              externalApiKey={savedApiKey}
+              onOpenApiKeyModal={() => {
+                setApiKeyInput(savedApiKey);
+                setIsApiKeyModalOpen(true);
+              }}
               onSaveInspection={handleSaveInspection}
               onDeleteInspection={handleDeleteInspection}
             />
@@ -441,6 +480,87 @@ export default function App() {
         onSave={handleSaveField}
         onDelete={handleDeleteField}
       />
+
+      {/* Compact Gemini API Key Modal */}
+      {isApiKeyModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="apikey-modal-title"
+        >
+          <div className="w-full max-w-md bg-white border border-[#E5E7E1] rounded-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#E5E7E1] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-[#1B5E3A]" aria-hidden="true" />
+                <h2 id="apikey-modal-title" className="text-base font-semibold text-[#17211B]">
+                  កំណត់ Gemini API Key
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsApiKeyModalOpen(false)}
+                aria-label="បិទ"
+                className="w-8 h-8 flex items-center justify-center rounded-lg text-[#5C665E] hover:bg-[#F3F5F1]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const cleaned = apiKeyInput.trim();
+                try {
+                  if (cleaned) {
+                    localStorage.setItem(STORAGE_API_KEY, cleaned);
+                  } else {
+                    localStorage.removeItem(STORAGE_API_KEY);
+                  }
+                } catch {
+                  // ignore
+                }
+                setSavedApiKey(cleaned);
+                setIsApiKeyModalOpen(false);
+              }}
+              className="p-5 space-y-4"
+            >
+              <div>
+                <label htmlFor="topbar-api-key-input" className="block text-xs font-medium text-[#17211B] mb-1.5">
+                  បិទភ្ជាប់ Gemini API Key របស់អ្នក (សម្រាប់ពិនិត្យរូបភាពដោយ AI)
+                </label>
+                <input
+                  id="topbar-api-key-input"
+                  type="password"
+                  value={apiKeyInput}
+                  onChange={(e) => setApiKeyInput(e.target.value)}
+                  placeholder="AIza..."
+                  className="w-full h-11 px-3.5 text-sm font-mono bg-white border border-[#D4D9D0] rounded-lg text-[#17211B] focus:outline-none focus:border-[#1B5E3A] focus:ring-2 focus:ring-[#1B5E3A]/15"
+                />
+                <p className="text-[11px] text-[#5C665E] mt-1.5 leading-relaxed">
+                  អ្នកអាចយក Key ឥតគិតថ្លៃពី Google AI Studio។ Key នឹងត្រូវរក្សាទុកក្នុង Browser របស់អ្នកផ្ទាល់។
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E5E7E1]">
+                <button
+                  type="button"
+                  onClick={() => setIsApiKeyModalOpen(false)}
+                  className="h-10 px-4 text-xs font-medium text-[#4B554E] bg-white border border-[#D4D9D0] rounded-lg hover:bg-[#F3F5F1]"
+                >
+                  បោះបង់
+                </button>
+                <button
+                  type="submit"
+                  className="h-10 px-4 text-xs font-medium text-white bg-[#1B5E3A] hover:bg-[#14492C] rounded-lg"
+                >
+                  រក្សាទុក
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

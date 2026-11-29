@@ -29,6 +29,8 @@ interface AiDoctorViewProps {
   fields: RiceField[];
   selectedFieldId: string | null;
   history: AiInspectionRecord[];
+  externalApiKey?: string;
+  onOpenApiKeyModal?: () => void;
   onSaveInspection: (record: AiInspectionRecord) => void;
   onDeleteInspection: (id: string) => void;
 }
@@ -196,6 +198,8 @@ export function AiDoctorView({
   fields,
   selectedFieldId,
   history,
+  externalApiKey,
+  onOpenApiKeyModal,
   onSaveInspection,
   onDeleteInspection,
 }: AiDoctorViewProps) {
@@ -225,6 +229,13 @@ export function AiDoctorView({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (typeof externalApiKey === 'string') {
+      setStaticApiKey(externalApiKey);
+    }
+  }, [externalApiKey]);
 
   useEffect(() => {
     if (selectedFieldId && fields.some((f) => f.id === selectedFieldId)) {
@@ -262,7 +273,7 @@ export function AiDoctorView({
     setCameraError('');
     setErrorMsg('');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      fileInputRef.current?.click();
+      cameraInputRef.current?.click();
       return;
     }
     try {
@@ -372,7 +383,8 @@ export function AiDoctorView({
       if (isStaticHosting()) {
         if (!staticApiKey.trim()) {
           setNeedsStaticKey(true);
-          throw new Error('សូមបញ្ចូល Gemini API Key (ឥតគិតថ្លៃ) នៅខាងលើជាមុនសិន ដើម្បីប្រើមុខងារ AI នៅលើ GitHub Pages។');
+          onOpenApiKeyModal?.();
+          throw new Error('សូមចុចរូបសោនៅរបាខាងលើ ដើម្បីបញ្ចូល Gemini API Key ជាមុនសិន។');
         }
         diagnosis = await analyzeDirectlyWithGeminiRest({
           apiKey: staticApiKey,
@@ -538,8 +550,17 @@ export function AiDoctorView({
 
           {/* Photo Capture / Preview Viewport */}
           <div className="space-y-3">
+            {/* Gallery / File Picker input (no capture attribute so mobile opens Gallery) */}
             <input
               ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleFileSelected}
+              className="hidden"
+            />
+            {/* Native Camera fallback input */}
+            <input
+              ref={cameraInputRef}
               type="file"
               accept="image/*"
               capture="environment"
@@ -627,7 +648,7 @@ export function AiDoctorView({
                 className="h-11 px-3 inline-flex items-center justify-center gap-2 text-xs font-medium text-[#17211B] bg-white border border-[#D4D9D0] hover:bg-[#F3F5F1] rounded-lg transition-colors whitespace-nowrap"
               >
                 <ImagePlus className="w-4 h-4 text-[#1B5E3A]" />
-                ជ្រើសរើសពីឧបករណ៍
+                ជ្រើសពី Gallery / ឧបករណ៍
               </button>
             </div>
           </div>
