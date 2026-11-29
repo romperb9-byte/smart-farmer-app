@@ -640,8 +640,14 @@
                     </button>
                 </div>
             </div>
-            <div class="flex items-center justify-between gap-2 pt-2">
-                <button onclick="clearModalApiKey()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 transition">លុប Key</button>
+            <div id="modal-api-test-status" class="hidden text-xs rounded-xl px-3 py-2 font-medium"></div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="clearModalApiKey()" class="px-3 py-2 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 transition">លុប Key</button>
+                    <button type="button" id="test-api-btn" onclick="testModalApiKey()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 transition flex items-center gap-1">
+                        <i class="fa-solid fa-bolt"></i> <span>សាកល្បង Key</span>
+                    </button>
+                </div>
                 <div class="flex gap-2">
                     <button onclick="closeApiKeyModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-100">បិទ</button>
                     <button onclick="saveModalApiKey()" class="px-4 py-2 rounded-xl text-sm font-bold bg-paddy-600 text-white hover:bg-paddy-700">រក្សាទុក</button>
@@ -1379,6 +1385,33 @@
             document.getElementById('api-key-box').classList.add('hidden');
         }
 
+        async function testModalApiKey() {
+            const key = document.getElementById('modal-api-key-input').value.trim();
+            const statusBox = document.getElementById('modal-api-test-status');
+            const testBtn = document.getElementById('test-api-btn');
+            if (!key) {
+                statusBox.className = 'text-xs rounded-xl px-3 py-2 font-medium bg-amber-50 text-amber-800 border border-amber-200';
+                statusBox.textContent = 'សូមបញ្ចូល API Key ជាមុនសិន!';
+                statusBox.classList.remove('hidden');
+                return;
+            }
+            testBtn.disabled = true;
+            statusBox.className = 'text-xs rounded-xl px-3 py-2 font-medium bg-gray-100 text-gray-600';
+            statusBox.textContent = 'កំពុងសាកល្បងភ្ជាប់ទៅ Gemini AI...';
+            statusBox.classList.remove('hidden');
+            try {
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
+                await fetchGeminiWithRetry(apiUrl, { contents: [{ role: 'user', parts: [{ text: 'Reply OK' }] }] }, 0, 15000);
+                statusBox.className = 'text-xs rounded-xl px-3 py-2 font-semibold bg-paddy-50 text-paddy-800 border border-paddy-200';
+                statusBox.textContent = '✓ API Key ដំណើរការល្អ! អាចចុច «រក្សាទុក» ដើម្បីប្រើពេទ្យស្រូវ AI បានភ្លាម។';
+            } catch (err) {
+                statusBox.className = 'text-xs rounded-xl px-3 py-2 font-medium bg-red-50 text-red-700 border border-red-200';
+                statusBox.textContent = `✕ មិនអាចភ្ជាប់បានទេ៖ ${err.message}`;
+            } finally {
+                testBtn.disabled = false;
+            }
+        }
+
         function handleImageUpload(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -1395,9 +1428,40 @@
                 document.getElementById('upload-placeholder').classList.add('hidden');
                 document.getElementById('image-preview-container').classList.remove('hidden');
 
-                // Extract base64 data & mimeType for Gemini API
-                uploadedImageMimeType = file.type;
-                uploadedImageBase64 = fullDataUrl.split(',')[1];
+                // Compress/resize large mobile photos to max 1024px JPEG for fast AI analysis
+                const img = new Image();
+                img.onload = function() {
+                    try {
+                        const maxDim = 1024;
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxDim || h > maxDim) {
+                            if (w > h) {
+                                h = Math.round((h * maxDim) / w);
+                                w = maxDim;
+                            } else {
+                                w = Math.round((w * maxDim) / h);
+                                h = maxDim;
+                            }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        const compressedUrl = canvas.toDataURL('image/jpeg', 0.82);
+                        uploadedImageMimeType = 'image/jpeg';
+                        uploadedImageBase64 = compressedUrl.split(',')[1];
+                    } catch (err) {
+                        uploadedImageMimeType = file.type;
+                        uploadedImageBase64 = fullDataUrl.split(',')[1];
+                    }
+                };
+                img.onerror = function() {
+                    uploadedImageMimeType = file.type;
+                    uploadedImageBase64 = fullDataUrl.split(',')[1];
+                };
+                img.src = fullDataUrl;
             };
             reader.readAsDataURL(file);
         }
@@ -1421,16 +1485,20 @@
             }
         }
 
-        // Exponential backoff helper for Gemini API (retries only on 429 / 5xx / network errors)
-        async function fetchGeminiWithRetry(url, payload, maxRetries = 2) {
+        // Exponential backoff helper for Gemini API with timeout (retries only on 429 / 5xx / network errors)
+        async function fetchGeminiWithRetry(url, payload, maxRetries = 2, timeoutMs = 30000) {
             let delay = 1000;
             for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), timeoutMs);
                 try {
                     const response = await fetch(url, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
+                        body: JSON.stringify(payload),
+                        signal: controller.signal
                     });
+                    clearTimeout(timer);
                     if (!response.ok) {
                         const errData = await response.json().catch(() => ({}));
                         const err = new Error(errData?.error?.message || `HTTP ${response.status}`);
@@ -1440,6 +1508,7 @@
                     }
                     return await response.json();
                 } catch (error) {
+                    clearTimeout(timer);
                     if (error.noRetry || attempt === maxRetries) {
                         throw error;
                     }
@@ -1533,7 +1602,7 @@
                         break;
                     } catch (err) {
                         lastError = err;
-                        if (err.status !== 404) {
+                        if (err.status !== 404 && err.status !== 429 && err.name !== 'AbortError') {
                             throw err;
                         }
                     }
@@ -1563,6 +1632,9 @@
                 } else if (error?.status === 429) {
                     errMsg = 'ប្រើប្រាស់លើសកំណត់បណ្តោះអាសន្ន (Quota Exceeded) សូមរង់ចាំបន្តិចរួចសាកល្បងម្តងទៀត។';
                 }
+                document.getElementById('ai-markdown-output').innerHTML = `<div class="bg-red-50 border border-red-200 text-red-800 rounded-2xl p-4 text-sm space-y-1"><p class="font-bold"><i class="fa-solid fa-circle-exclamation mr-1"></i> ${errMsg}</p><p class="text-xs text-red-600">${error?.message || ''}</p></div>`;
+                document.getElementById('ai-empty-result').classList.add('hidden');
+                document.getElementById('ai-result-content').classList.remove('hidden');
                 showToast(errMsg, 'error');
             } finally {
                 analyzeBtn.disabled = false;
