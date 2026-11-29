@@ -1396,8 +1396,8 @@
             }
         }
 
-        // Exponential backoff helper for Gemini API
-        async function fetchGeminiWithRetry(url, payload, maxRetries = 4) {
+        // Exponential backoff helper for Gemini API (retries only on 429 / 5xx / network errors)
+        async function fetchGeminiWithRetry(url, payload, maxRetries = 2) {
             let delay = 1000;
             for (let attempt = 0; attempt <= maxRetries; attempt++) {
                 try {
@@ -1407,11 +1407,15 @@
                         body: JSON.stringify(payload)
                     });
                     if (!response.ok) {
-                        throw new Error(`HTTP error! status: ${response.status}`);
+                        const errData = await response.json().catch(() => ({}));
+                        const err = new Error(errData?.error?.message || `HTTP ${response.status}`);
+                        err.status = response.status;
+                        err.noRetry = response.status >= 400 && response.status < 500 && response.status !== 429;
+                        throw err;
                     }
                     return await response.json();
                 } catch (error) {
-                    if (attempt === maxRetries) {
+                    if (error.noRetry || attempt === maxRetries) {
                         throw error;
                     }
                     await new Promise(resolve => setTimeout(resolve, delay));
@@ -1425,6 +1429,13 @@
 
             if (!uploadedImageBase64 && !symptomText) {
                 showToast('សូមបញ្ចូលរូបភាពស្រូវ ឬសរសេរអាការៈជាមុនសិន!', 'warning');
+                return;
+            }
+
+            const apiKey = (localStorage.getItem(API_KEY_STORAGE) || '').trim();
+            if (!apiKey) {
+                showToast('សូមបញ្ចូល Free Gemini API Key ជាមុនសិន!', 'warning');
+                openApiKeyModal();
                 return;
             }
 
@@ -1478,9 +1489,6 @@
                 });
             }
 
-            const apiKey = localStorage.getItem(API_KEY_STORAGE) || "";
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-
             const payload = {
                 contents: [{ role: "user", parts: parts }],
                 systemInstruction: {
@@ -1488,8 +1496,25 @@
                 }
             };
 
+            const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+
             try {
-                const result = await fetchGeminiWithRetry(apiUrl, payload);
+                let result = null;
+                let lastError = null;
+                for (const model of modelsToTry) {
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+                    try {
+                        result = await fetchGeminiWithRetry(apiUrl, payload);
+                        break;
+                    } catch (err) {
+                        lastError = err;
+                        if (err.status !== 404) {
+                            throw err;
+                        }
+                    }
+                }
+                if (!result) throw lastError || new Error("No response from AI");
+
                 const candidate = result?.candidates?.[0];
                 const responseText = candidate?.content?.parts?.[0]?.text;
 
@@ -1506,7 +1531,14 @@
                 document.getElementById('ai-loading-state').classList.add('hidden');
                 document.getElementById('ai-empty-result').classList.remove('hidden');
                 document.getElementById('ai-context-badge').textContent = 'មានបញ្ហាបច្ចេកទេស';
-                showToast('មិនអាចភ្ជាប់ទៅកាន់ប្រព័ន្ធ AI បានទេ សូមពិនិត្យ Gemini API Key ឬព្យាយាមម្តងទៀត!', 'error');
+
+                let errMsg = 'មិនអាចភ្ជាប់ទៅកាន់ប្រព័ន្ធ AI បានទេ សូមពិនិត្យ Gemini API Key ឬព្យាយាមម្តងទៀត!';
+                if (error?.status === 400 || error?.status === 401 || error?.status === 403) {
+                    errMsg = 'Gemini API Key មិនត្រឹមត្រូវ ឬគ្មានសិទ្ធិប្រើប្រាស់! សូមពិនិត្យ Key របស់អ្នកម្តងទៀត។';
+                } else if (error?.status === 429) {
+                    errMsg = 'ប្រើប្រាស់លើសកំណត់បណ្តោះអាសន្ន (Quota Exceeded) សូមរង់ចាំបន្តិចរួចសាកល្បងម្តងទៀត។';
+                }
+                showToast(errMsg, 'error');
             } finally {
                 analyzeBtn.disabled = false;
                 analyzeBtn.classList.remove('opacity-60', 'cursor-not-allowed');
