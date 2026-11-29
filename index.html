@@ -1400,7 +1400,7 @@
             statusBox.textContent = 'កំពុងសាកល្បងភ្ជាប់ទៅ Gemini AI...';
             statusBox.classList.remove('hidden');
             try {
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(key)}`;
                 await fetchGeminiWithRetry(apiUrl, { contents: [{ role: 'user', parts: [{ text: 'Reply OK' }] }] }, 0, 15000);
                 statusBox.className = 'text-xs rounded-xl px-3 py-2 font-semibold bg-paddy-50 text-paddy-800 border border-paddy-200';
                 statusBox.textContent = '✓ API Key ដំណើរការល្អ! អាចចុច «រក្សាទុក» ដើម្បីប្រើពេទ្យស្រូវ AI បានភ្លាម។';
@@ -1590,7 +1590,7 @@
                 }
             };
 
-            const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+            const modelsToTry = ['gemini-3.8-flash', 'gemini-flash-latest'];
 
             try {
                 let result = null;
