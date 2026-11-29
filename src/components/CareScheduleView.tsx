@@ -15,6 +15,7 @@ import {
   METHOD_LABELS,
   RICE_DISEASES,
   SEASON_LABELS,
+  SOIL_TYPE_LABELS,
   buildFieldSchedule,
   formatKg,
   formatKhmerDate,
@@ -97,6 +98,12 @@ export function CareScheduleView({
             <span>ពូជ {field.varietyName}</span>
             <span aria-hidden="true">·</span>
             <span>{METHOD_LABELS[field.plantingMethod]}</span>
+            {field.soilType && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{SOIL_TYPE_LABELS[field.soilType]}</span>
+              </>
+            )}
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums">{field.areaHectares} ហិកតា</span>
             <span aria-hidden="true">·</span>

@@ -7,6 +7,7 @@ import type {
   RiceField,
   RiceSeason,
   RiceVariety,
+  SoilType,
 } from '../types/rice';
 
 import heroPaddyImg from '../assets/images/hero_cambodia_paddy_1795958778329.jpg';
@@ -30,6 +31,42 @@ export const METHOD_LABELS = {
   broadcast: 'ស្រូវព្រោះ',
   transplant: 'ស្រូវស្ទូង',
 } as const;
+
+export const SOIL_TYPES: { id: SoilType; labelKh: string; adviceKh: string }[] = [
+  {
+    id: 'alluvial',
+    labelKh: 'ដីល្បាប់ (តាមដងទន្លេ/បឹង)',
+    adviceKh: 'ដីមានជីជាតិធម្មជាតិល្អ និងរក្សាសំណើមបានយូរ ប្រើជីអាសូតកម្រិតមធ្យម។',
+  },
+  {
+    id: 'clay',
+    labelKh: 'ដីឥដ្ឋ (ដីទំនាបកណ្ដាល)',
+    adviceKh: 'រក្សាទឹកបានល្អ ត្រូវបង្ហូរទឹកសម្ងួតស្រែពាក់កណ្ដាលរដូវឱ្យឫសដកដង្ហើម។',
+  },
+  {
+    id: 'sandy-loam',
+    labelKh: 'ដីល្បាយខ្សាច់ (ទំនាបខ្ពស់)',
+    adviceKh: 'ជ្រាបទឹកលឿន គួរបែងចែកការបាចជីជា ៣–៤ លើក និងបន្ថែមជីធម្មជាតិ។',
+  },
+  {
+    id: 'sandy',
+    labelKh: 'ដីខ្សាច់ (ខ្សោយជីជាតិ)',
+    adviceKh: 'ឆាប់ស្ងួត និងបាត់បង់ជីលឿន ត្រូវការជីកំប៉ុស្តទ្រាប់បាត និងជីកាលីបន្ថែម។',
+  },
+  {
+    id: 'acid-sulfate',
+    labelKh: 'ដីជូរ / ដីប្រៃ (អាស៊ីត)',
+    adviceKh: 'គួរបាចកំបោរកសិកម្ម និងលាងដីឱ្យស្អាតមុនព្រោះ ឬស្ទូង ដើម្បីការពារឫសស្រូវ។',
+  },
+];
+
+export const SOIL_TYPE_LABELS: Record<SoilType, string> = {
+  alluvial: 'ដីល្បាប់',
+  clay: 'ដីឥដ្ឋ',
+  'sandy-loam': 'ដីល្បាយខ្សាច់',
+  sandy: 'ដីខ្សាច់',
+  'acid-sulfate': 'ដីជូរ/ប្រៃ',
+};
 
 export const RICE_VARIETIES: RiceVariety[] = [
   {
@@ -948,6 +985,7 @@ export function createInitialSampleFields(): RiceField[] {
       durationDays: 105,
       plantingDate: addDaysToDateStr(today, -27),
       plantingMethod: 'broadcast',
+      soilType: 'alluvial',
       areaHectares: 1.5,
       locationNote: 'ឃុំព្រែកអំបិល · មានប្រឡាយទឹកស្រោចស្រព',
       completedTaskIds: [
@@ -967,6 +1005,7 @@ export function createInitialSampleFields(): RiceField[] {
       durationDays: 135,
       plantingDate: addDaysToDateStr(today, -61),
       plantingMethod: 'transplant',
+      soilType: 'sandy-loam',
       areaHectares: 2.0,
       locationNote: 'ស្រុកកំពង់ត្របែក · ដីល្បាយខ្សាច់',
       completedTaskIds: [

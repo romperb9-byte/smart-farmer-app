@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, Calendar, Sprout, Trash2 } from 'lucide-react';
-import type { PlantingMethod, RiceField, RiceSeason } from '../types/rice';
+import type { PlantingMethod, RiceField, RiceSeason, SoilType } from '../types/rice';
 import {
   RICE_VARIETIES,
   SEASON_LABELS,
   METHOD_LABELS,
+  SOIL_TYPES,
   addDaysToDateStr,
   formatKhmerDate,
   getTodayDateStr,
@@ -33,6 +34,7 @@ export function FieldModal({
   const [durationDays, setDurationDays] = useState(105);
   const [plantingDate, setPlantingDate] = useState(getTodayDateStr());
   const [plantingMethod, setPlantingMethod] = useState<PlantingMethod>('broadcast');
+  const [soilType, setSoilType] = useState<SoilType>('alluvial');
   const [areaHectares, setAreaHectares] = useState('1.0');
   const [locationNote, setLocationNote] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -62,6 +64,7 @@ export function FieldModal({
       setDurationDays(editingField.durationDays);
       setPlantingDate(editingField.plantingDate);
       setPlantingMethod(editingField.plantingMethod);
+      setSoilType(editingField.soilType ?? 'alluvial');
       setAreaHectares(String(editingField.areaHectares));
       setLocationNote(editingField.locationNote ?? '');
     } else {
@@ -72,6 +75,7 @@ export function FieldModal({
       setDurationDays(105);
       setPlantingDate(getTodayDateStr());
       setPlantingMethod('broadcast');
+      setSoilType('alluvial');
       setAreaHectares('1.0');
       setLocationNote('');
     }
@@ -153,6 +157,7 @@ export function FieldModal({
       durationDays: parsedDuration,
       plantingDate,
       plantingMethod,
+      soilType,
       areaHectares: Math.round(parsedArea * 100) / 100,
       locationNote: locationNote.trim() || undefined,
       completedTaskIds: editingField ? editingField.completedTaskIds : [],
@@ -332,6 +337,28 @@ export function FieldModal({
                 className="w-full h-11 px-3.5 text-sm font-mono tabular-nums bg-white border border-[#D4D9D0] rounded-lg text-[#17211B] focus:outline-none focus:border-[#1B5E3A] focus:ring-2 focus:ring-[#1B5E3A]/15"
               />
             </div>
+          </div>
+
+          {/* Soil Type */}
+          <div>
+            <label htmlFor="soil-type-select" className="block text-sm font-medium text-[#17211B] mb-1.5">
+              ប្រភេទដីស្រែ <span className="text-[#DC2626]">*</span>
+            </label>
+            <select
+              id="soil-type-select"
+              value={soilType}
+              onChange={(e) => setSoilType(e.target.value as SoilType)}
+              className="w-full h-11 px-3 text-sm bg-white border border-[#D4D9D0] rounded-lg text-[#17211B] focus:outline-none focus:border-[#1B5E3A] focus:ring-2 focus:ring-[#1B5E3A]/15"
+            >
+              {SOIL_TYPES.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.labelKh}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-[#5C665E] mt-1.5 leading-relaxed">
+              ដំបូន្មានតាមប្រភេទដី៖ {SOIL_TYPES.find((s) => s.id === soilType)?.adviceKh}
+            </p>
           </div>
 
           {/* Method & Location */}

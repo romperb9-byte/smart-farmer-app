@@ -24,6 +24,7 @@ interface CropFieldContext {
   growthStageName?: string;
   areaHectares?: number;
   plantingMethod?: string;
+  soilTypeLabel?: string;
 }
 
 interface AnalyzeCropBody {
@@ -122,6 +123,7 @@ async function startServer() {
         if (ctx.growthStageName) contextLines.push(`- ដំណាក់កាលលូតលាស់៖ ${ctx.growthStageName}`);
         if (typeof ctx.areaHectares === 'number') contextLines.push(`- ផ្ទៃដី៖ ${ctx.areaHectares} ហិកតា`);
         if (ctx.plantingMethod) contextLines.push(`- វិធីដាំ៖ ${ctx.plantingMethod}`);
+        if (ctx.soilTypeLabel) contextLines.push(`- ប្រភេទដី៖ ${ctx.soilTypeLabel}`);
       }
 
       const promptText = [

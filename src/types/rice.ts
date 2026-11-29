@@ -2,6 +2,8 @@ export type RiceSeason = 'dry' | 'wet';
 
 export type PlantingMethod = 'broadcast' | 'transplant';
 
+export type SoilType = 'alluvial' | 'clay' | 'sandy-loam' | 'sandy' | 'acid-sulfate';
+
 export type NavSection = 'overview' | 'schedule' | 'ai-doctor' | 'diseases';
 
 export interface RiceVariety {
@@ -23,6 +25,7 @@ export interface RiceField {
   durationDays: number;
   plantingDate: string; // YYYY-MM-DD
   plantingMethod: PlantingMethod;
+  soilType?: SoilType;
   areaHectares: number;
   locationNote?: string;
   completedTaskIds: string[];

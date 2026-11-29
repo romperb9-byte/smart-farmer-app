@@ -20,6 +20,7 @@ import {
   APP_IMAGES,
   METHOD_LABELS,
   SEASON_LABELS,
+  SOIL_TYPE_LABELS,
   buildFieldSchedule,
   formatKhmerDate,
 } from '../data/riceKnowledge';
@@ -91,6 +92,7 @@ async function analyzeDirectlyWithGeminiRest(params: {
     growthStageName?: string;
     areaHectares?: number;
     plantingMethod?: string;
+    soilTypeLabel?: string;
   };
 }): Promise<AiDiagnosisResult> {
   const ctx = params.fieldContext;
@@ -105,6 +107,7 @@ async function analyzeDirectlyWithGeminiRest(params: {
     if (ctx.growthStageName) contextLines.push(`- ដំណាក់កាលលូតលាស់៖ ${ctx.growthStageName}`);
     if (typeof ctx.areaHectares === 'number') contextLines.push(`- ផ្ទៃដី៖ ${ctx.areaHectares} ហិកតា`);
     if (ctx.plantingMethod) contextLines.push(`- វិធីដាំ៖ ${ctx.plantingMethod}`);
+    if (ctx.soilTypeLabel) contextLines.push(`- ប្រភេទដី៖ ${ctx.soilTypeLabel}`);
   }
 
   const promptText = [
@@ -360,6 +363,7 @@ export function AiDoctorView({
               growthStageName: selectedFieldSchedule.currentStage.nameKh,
               areaHectares: selectedField.areaHectares,
               plantingMethod: METHOD_LABELS[selectedField.plantingMethod],
+              soilTypeLabel: selectedField.soilType ? SOIL_TYPE_LABELS[selectedField.soilType] : undefined,
             }
           : undefined;
 

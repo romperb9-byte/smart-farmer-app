@@ -17,6 +17,7 @@ import {
   APP_IMAGES,
   METHOD_LABELS,
   SEASON_LABELS,
+  SOIL_TYPE_LABELS,
   buildFieldSchedule,
   computeFieldAlerts,
   formatKg,
@@ -169,6 +170,12 @@ export function OverviewView({
               <span>ពូជ {activeField.varietyName}</span>
               <span aria-hidden="true">·</span>
               <span>{METHOD_LABELS[activeField.plantingMethod]}</span>
+              {activeField.soilType && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{SOIL_TYPE_LABELS[activeField.soilType]}</span>
+                </>
+              )}
               <span aria-hidden="true">·</span>
               <span className="font-mono tabular-nums">{activeField.areaHectares} ហិកតា</span>
             </div>
