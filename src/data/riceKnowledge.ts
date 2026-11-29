@@ -9,11 +9,16 @@ import type {
   RiceVariety,
 } from '../types/rice';
 
+import heroPaddyImg from '../assets/images/hero_cambodia_paddy_1795958778329.jpg';
+import seedlingImg from '../assets/images/stage_seedling_rice_1795958777780.jpg';
+import harvestGoldenImg from '../assets/images/stage_panicle_golden_1795958778696.jpg';
+import diseaseBlastImg from '../assets/images/disease_leaf_blast_1795958780638.jpg';
+
 export const APP_IMAGES = {
-  heroPaddy: '/src/assets/images/hero_cambodia_paddy_1795958778329.jpg',
-  seedling: '/src/assets/images/stage_seedling_rice_1795958777780.jpg',
-  harvestGolden: '/src/assets/images/stage_panicle_golden_1795958778696.jpg',
-  diseaseBlast: '/src/assets/images/disease_leaf_blast_1795958780638.jpg',
+  heroPaddy: heroPaddyImg,
+  seedling: seedlingImg,
+  harvestGolden: harvestGoldenImg,
+  diseaseBlast: diseaseBlastImg,
 };
 
 export const SEASON_LABELS: Record<RiceSeason, string> = {

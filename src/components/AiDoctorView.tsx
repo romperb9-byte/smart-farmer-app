@@ -7,6 +7,7 @@ import {
   FlaskConical,
   History,
   ImagePlus,
+  KeyRound,
   Loader2,
   RefreshCw,
   ShieldCheck,
@@ -69,6 +70,125 @@ async function compressImageToJpeg(
   });
 }
 
+const STATIC_API_KEY_STORAGE = 'sraechhlat_gemini_api_key';
+
+function isStaticHosting(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.location.hostname.endsWith('github.io');
+}
+
+async function analyzeDirectlyWithGeminiRest(params: {
+  apiKey: string;
+  imageBase64: string;
+  mimeType: string;
+  farmerNotes: string;
+  fieldContext?: {
+    fieldName?: string;
+    seasonLabel?: string;
+    varietyName?: string;
+    daysAfterPlanting?: number;
+    totalDays?: number;
+    growthStageName?: string;
+    areaHectares?: number;
+    plantingMethod?: string;
+  };
+}): Promise<AiDiagnosisResult> {
+  const ctx = params.fieldContext;
+  const contextLines: string[] = [];
+  if (ctx) {
+    if (ctx.fieldName) contextLines.push(`- ឈ្មោះស្រែ៖ ${ctx.fieldName}`);
+    if (ctx.seasonLabel) contextLines.push(`- រដូវកាល៖ ${ctx.seasonLabel}`);
+    if (ctx.varietyName) contextLines.push(`- ពូជស្រូវ៖ ${ctx.varietyName}`);
+    if (typeof ctx.daysAfterPlanting === 'number' && typeof ctx.totalDays === 'number') {
+      contextLines.push(`- អាយុស្រូវ៖ ថ្ងៃទី ${ctx.daysAfterPlanting} ក្នុងចំណោម ${ctx.totalDays} ថ្ងៃ`);
+    }
+    if (ctx.growthStageName) contextLines.push(`- ដំណាក់កាលលូតលាស់៖ ${ctx.growthStageName}`);
+    if (typeof ctx.areaHectares === 'number') contextLines.push(`- ផ្ទៃដី៖ ${ctx.areaHectares} ហិកតា`);
+    if (ctx.plantingMethod) contextLines.push(`- វិធីដាំ៖ ${ctx.plantingMethod}`);
+  }
+
+  const promptText = [
+    'សូមពិនិត្យរូបភាពដំណាំស្រូវនេះយ៉ាងលម្អិត ក្នុងនាមជាអ្នកជំនាញក្សេត្រសាស្ត្រស្រូវនៅកម្ពុជា។',
+    contextLines.length > 0 ? `ព័ត៌មានស្រែរបស់កសិករ៖\n${contextLines.join('\n')}` : '',
+    params.farmerNotes ? `កំណត់សម្គាល់បន្ថែមពីកសិករ៖ "${params.farmerNotes}"` : '',
+    'សូមឆ្លើយជាភាសាខ្មែរធម្មជាតិ ងាយយល់សម្រាប់កសិករ។',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(params.apiKey.trim())}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: {
+        parts: [
+          {
+            text: 'You are a senior Cambodian rice agronomy and plant pathology specialist helping smallholder farmers care for dry-season and wet-season rice. Always respond strictly in clear, practical Khmer matching the JSON schema.',
+          },
+        ],
+      },
+      contents: [
+        {
+          parts: [
+            { inlineData: { mimeType: params.mimeType, data: params.imageBase64 } },
+            { text: promptText },
+          ],
+        },
+      ],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: 'OBJECT',
+          properties: {
+            isRicePlant: { type: 'BOOLEAN' },
+            healthStatus: { type: 'STRING' },
+            statusLabelKh: { type: 'STRING' },
+            detectedIssue: { type: 'STRING' },
+            scientificName: { type: 'STRING' },
+            confidence: { type: 'STRING' },
+            summary: { type: 'STRING' },
+            symptomsObserved: { type: 'ARRAY', items: { type: 'STRING' } },
+            cropNeedsNow: { type: 'ARRAY', items: { type: 'STRING' } },
+            fertilizerAdvice: { type: 'STRING' },
+            treatmentSteps: { type: 'ARRAY', items: { type: 'STRING' } },
+            preventionTips: { type: 'ARRAY', items: { type: 'STRING' } },
+          },
+          required: [
+            'isRicePlant',
+            'healthStatus',
+            'statusLabelKh',
+            'detectedIssue',
+            'scientificName',
+            'confidence',
+            'summary',
+            'symptomsObserved',
+            'cropNeedsNow',
+            'fertilizerAdvice',
+            'treatmentSteps',
+            'preventionTips',
+          ],
+        },
+      },
+    }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    const errMsg = data?.error?.message || 'មិនអាចភ្ជាប់ទៅ Gemini API បានទេ។ សូមពិនិត្យ API Key របស់អ្នក។';
+    throw new Error(errMsg);
+  }
+  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+  if (!text) {
+    throw new Error('ប្រព័ន្ធ AI មិនបានផ្ដល់ចម្លើយទេ។ សូមព្យាយាមម្ដងទៀត។');
+  }
+  const parsed = JSON.parse(text) as AiDiagnosisResult;
+  if (!['healthy', 'warning', 'critical'].includes(parsed.healthStatus)) {
+    parsed.healthStatus = 'warning';
+  }
+  return parsed;
+}
+
 export function AiDoctorView({
   fields,
   selectedFieldId,
@@ -86,6 +206,15 @@ export function AiDoctorView({
     fieldName?: string;
     createdAt?: string;
   } | null>(null);
+  const [needsStaticKey, setNeedsStaticKey] = useState<boolean>(() => isStaticHosting());
+  const [staticApiKey, setStaticApiKey] = useState<string>(() => {
+    try {
+      return localStorage.getItem(STATIC_API_KEY_STORAGE) ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const [keySavedToast, setKeySavedToast] = useState(false);
 
   // Live Camera state
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -234,23 +363,53 @@ export function AiDoctorView({
             }
           : undefined;
 
-      const response = await fetch('/api/analyze-crop', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      let diagnosis: AiDiagnosisResult;
+
+      if (isStaticHosting()) {
+        if (!staticApiKey.trim()) {
+          setNeedsStaticKey(true);
+          throw new Error('សូមបញ្ចូល Gemini API Key (ឥតគិតថ្លៃ) នៅខាងលើជាមុនសិន ដើម្បីប្រើមុខងារ AI នៅលើ GitHub Pages។');
+        }
+        diagnosis = await analyzeDirectlyWithGeminiRest({
+          apiKey: staticApiKey,
           imageBase64: compressed.base64,
           mimeType: compressed.mimeType,
           farmerNotes: farmerNotes.trim(),
           fieldContext,
-        }),
-      });
+        });
+      } else {
+        const response = await fetch('/api/analyze-crop', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64: compressed.base64,
+            mimeType: compressed.mimeType,
+            farmerNotes: farmerNotes.trim(),
+            fieldContext,
+          }),
+        });
 
-      const data = await response.json();
-      if (!response.ok || !data.result) {
-        throw new Error(data.error || 'មិនអាចវិភាគរូបភាពបានទេ។ សូមព្យាយាមម្ដងទៀត។');
+        if (response.status === 404 || response.status === 405) {
+          setNeedsStaticKey(true);
+          if (!staticApiKey.trim()) {
+            throw new Error('សូមបញ្ចូល Gemini API Key នៅខាងលើជាមុនសិន ដើម្បីប្រើមុខងារ AI លើទំព័រ Static។');
+          }
+          diagnosis = await analyzeDirectlyWithGeminiRest({
+            apiKey: staticApiKey,
+            imageBase64: compressed.base64,
+            mimeType: compressed.mimeType,
+            farmerNotes: farmerNotes.trim(),
+            fieldContext,
+          });
+        } else {
+          const data = await response.json();
+          if (!response.ok || !data.result) {
+            throw new Error(data.error || 'មិនអាចវិភាគរូបភាពបានទេ។ សូមព្យាយាមម្ដងទៀត។');
+          }
+          diagnosis = data.result as AiDiagnosisResult;
+        }
       }
 
-      const diagnosis = data.result as AiDiagnosisResult;
       const nowIso = new Date().toISOString();
 
       setActiveResult(diagnosis);
@@ -483,6 +642,48 @@ export function AiDoctorView({
               className="w-full p-3 text-sm bg-white border border-[#D4D9D0] rounded-lg text-[#17211B] placeholder:text-[#8A948C] focus:outline-none focus:border-[#1B5E3A] focus:ring-2 focus:ring-[#1B5E3A]/15 resize-none"
             />
           </div>
+
+          {needsStaticKey && (
+            <div className="p-3.5 bg-[#FAFBF9] border border-[#D4D9D0] rounded-lg space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="static-gemini-key" className="text-xs font-semibold text-[#17211B] flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-[#1B5E3A]" />
+                  Gemini API Key (សម្រាប់ប្រើលើ GitHub Pages)
+                </label>
+                {keySavedToast && (
+                  <span className="text-[11px] font-medium text-[#16A34A]">បានរក្សាទុក</span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  id="static-gemini-key"
+                  type="password"
+                  value={staticApiKey}
+                  onChange={(e) => setStaticApiKey(e.target.value)}
+                  placeholder="បិទភ្ជាប់ AIza... នៅទីនេះ"
+                  className="flex-1 h-9 px-3 text-xs font-mono bg-white border border-[#D4D9D0] rounded-md text-[#17211B] focus:outline-none focus:border-[#1B5E3A]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      localStorage.setItem(STATIC_API_KEY_STORAGE, staticApiKey.trim());
+                      setKeySavedToast(true);
+                      setTimeout(() => setKeySavedToast(false), 2000);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="h-9 px-3 text-xs font-medium text-white bg-[#1B5E3A] hover:bg-[#14492C] rounded-md transition-colors whitespace-nowrap"
+                >
+                  រក្សាទុក
+                </button>
+              </div>
+              <p className="text-[11px] text-[#5C665E]">
+                ទទួលបាន Key ឥតគិតថ្លៃពី Google AI Studio ហើយវានឹងរក្សាទុកក្នុង Browser របស់អ្នកផ្ទាល់។
+              </p>
+            </div>
+          )}
 
           {errorMsg && (
             <div className="px-4 py-3 text-xs text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-lg leading-relaxed">
