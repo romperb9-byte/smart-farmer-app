@@ -122,6 +122,26 @@
                 <i class="fa-solid fa-plus"></i> <span>បន្ថែមស្រែ</span>
             </button>
         </div>
+
+        <!-- Top Bar Free API Key Input -->
+        <div class="bg-paddy-900/50 border-t border-paddy-600/40">
+            <div class="max-w-6xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2 text-paddy-100">
+                    <i class="fa-solid fa-key text-grain-300"></i>
+                    <span class="font-medium">Gemini API Key (ឥតគិតថ្លៃ)៖</span>
+                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="underline text-grain-300 hover:text-grain-200 transition">
+                        យក Key នៅទីនេះ <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                    </a>
+                </div>
+                <div class="flex items-center gap-2 flex-1 sm:flex-initial sm:min-w-[320px] max-w-md">
+                    <input type="password" id="header-api-key-input" placeholder="បញ្ចូល Free Gemini API Key នៅទីនេះ..." class="flex-1 bg-white/95 text-gray-800 placeholder-gray-400 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-grain-400" onkeypress="if(event.key === 'Enter') saveHeaderApiKey()">
+                    <button type="button" onclick="saveHeaderApiKey()" class="bg-grain-400 hover:bg-grain-300 text-paddy-950 font-bold px-3 py-1.5 rounded-lg transition shrink-0 flex items-center gap-1">
+                        <i class="fa-solid fa-check"></i> <span>រក្សាទុក</span>
+                    </button>
+                    <span id="header-api-key-status" class="hidden text-[11px] font-semibold bg-paddy-500/40 text-paddy-100 px-2 py-1 rounded-md shrink-0">រួចរាល់ ✓</span>
+                </div>
+            </div>
+        </div>
     </header>
 
     <!-- Main Container -->
@@ -1220,11 +1240,39 @@
         // ==========================================
         // 5. AI RICE DOCTOR (GEMINI API INTEGRATION)
         // ==========================================
+        function syncApiKeyInputs() {
+            const savedKey = localStorage.getItem(API_KEY_STORAGE) || '';
+            const headerInput = document.getElementById('header-api-key-input');
+            const doctorInput = document.getElementById('gemini-api-key-input');
+            const statusBadge = document.getElementById('header-api-key-status');
+
+            if (headerInput) headerInput.value = savedKey;
+            if (doctorInput) doctorInput.value = savedKey;
+            if (statusBadge) {
+                if (savedKey) {
+                    statusBadge.classList.remove('hidden');
+                } else {
+                    statusBadge.classList.add('hidden');
+                }
+            }
+        }
+
         function toggleApiKeyBox() {
             const box = document.getElementById('api-key-box');
             box.classList.toggle('hidden');
-            const savedKey = localStorage.getItem(API_KEY_STORAGE) || '';
-            document.getElementById('gemini-api-key-input').value = savedKey;
+            syncApiKeyInputs();
+        }
+
+        function saveHeaderApiKey() {
+            const key = document.getElementById('header-api-key-input').value.trim();
+            if (key) {
+                localStorage.setItem(API_KEY_STORAGE, key);
+                showToast('បានរក្សាទុក Free Gemini API Key រួចរាល់!');
+            } else {
+                localStorage.removeItem(API_KEY_STORAGE);
+                showToast('បានលុប Gemini API Key ចេញហើយ', 'warning');
+            }
+            syncApiKeyInputs();
         }
 
         function saveApiKey() {
@@ -1236,6 +1284,7 @@
                 localStorage.removeItem(API_KEY_STORAGE);
                 showToast('បានលុប Gemini API Key ចេញហើយ', 'warning');
             }
+            syncApiKeyInputs();
             document.getElementById('api-key-box').classList.add('hidden');
         }
 
@@ -1404,6 +1453,7 @@
         window.onload = function() {
             loadData();
             renderDashboard();
+            syncApiKeyInputs();
         };
     </script>
 </body>
